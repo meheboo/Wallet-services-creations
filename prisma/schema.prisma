@@ -1,0 +1,61 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["driverAdapters"]
+}
+
+datasource db {
+  provider = "postgresql"
+  // URL handled by prisma.config.ts
+}
+
+enum TransactionType {
+  DEBIT  // Money leaving (Withdrawal, Payment)
+  CREDIT // Money entering (Deposit, Refund)
+}
+
+enum TransactionStatus {
+  INITIATED
+  SUCCESS
+  FAILED
+}
+
+model Wallet {
+  id               String   @id @default(uuid())
+  // The actual settled money
+  mainBalance      Decimal  @default(0.00) 
+  // The money available to spend (main - pending debits)
+  availableBalance Decimal  @default(0.00) 
+  currency         String   @default("USD")
+  
+  transactions     Transaction[]
+  ledgers          Ledger[]
+}
+
+model Transaction {
+  id        String            @id @default(uuid())
+  amount    Decimal
+  type      TransactionType
+  status    TransactionStatus @default(INITIATED)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  walletId  String
+  wallet    Wallet @relation(fields: [walletId], references: [id])
+  
+  // A transaction can have one ledger entry (created on success)
+  ledger    Ledger?
+}
+
+model Ledger {
+  id            String          @id @default(uuid())
+  amount        Decimal
+  type          TransactionType
+  createdAt     DateTime        @default(now())
+
+  // Relationships
+  walletId      String
+  wallet        Wallet          @relation(fields: [walletId], references: [id])
+  
+  transactionId String          @unique
+  transaction   Transaction     @relation(fields: [transactionId], references: [id])
+}
